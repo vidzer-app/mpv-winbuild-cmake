@@ -30,8 +30,20 @@ vidzer/build-local.sh package     # release_x86_64/: the 7z files, versions.txt,
 `package` runs `vidzer/check-lgpl.sh` (the same check as the CI step) and writes
 `versions.txt` with the revision and origin of every source, for the release notes.
 
+`mpv` always relinks mpv (`mpv-fullclean` first): when no dependency changed,
+ninja would otherwise skip it and leave nothing to package.
+
+`mpv-debug-x86_64-*.7z` holds only `libmpv-2.pdb`, the PDB of the `libmpv-2.dll`
+in `mpv-dev` (Vidzer symbolizes the player's crash dumps with it; `mpv.pdb` is
+dropped, Vidzer does not ship `mpv.exe`). `package` stops unless
+`vidzer/check-pdb.py` finds the GUID and age of the DLL's CodeView record in the
+PDB, so the two come from the same link; it prints the symbol store key. The
+build directory is deleted after every build: a PDB that is not uploaded is gone
+with it.
+
 ## Release
 
 Only after the package passed Vidzer's checks: create the release `lgpl-YYYYMMDD`
-with `gh release create`, uploading `mpv-dev-x86_64-*.7z`, `mpv-x86_64-*.7z`,
-`ffmpeg-x86_64-*.7z`, `versions.txt` and `logs.7z`, and name the mpv commit in the notes.
+with `gh release create`, uploading `mpv-dev-x86_64-*.7z`, `mpv-debug-x86_64-*.7z`,
+`mpv-x86_64-*.7z`, `ffmpeg-x86_64-*.7z`, `versions.txt` and `logs.7z`, and name the
+mpv commit and the PDB key printed by `package` in the notes.

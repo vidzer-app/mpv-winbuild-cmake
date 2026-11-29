@@ -42,15 +42,22 @@ mpv() {
   find "$build" -maxdepth 1 -name 'mpv-*' -exec rm -rf {} +
   ninja -C "$build" download || true
   ninja -C "$build" update
+  # Always relink mpv: when no dependency changed its stamps are still complete and
+  # ninja would skip it, leaving nothing to package (the build directory, with the
+  # DLL and the PDB, is deleted after every build).
+  ninja -C "$build" mpv-fullclean
   ninja -C "$build" mpv
 }
 
 package() {
   rm -rf "$release"
   mkdir -p "$release"
+  # Vidzer ships libmpv-2.dll, not mpv.exe: the debug package keeps only libmpv-2.pdb
+  # (mpv.pdb is another 370 MB), and only if it is the PDB of the packaged DLL.
+  rm -f "$build"/mpv-debug-*/mpv.pdb
+  python3 vidzer/check-pdb.py "$build"/mpv-dev-*/libmpv-2.dll "$build"/mpv-debug-*/libmpv-2.pdb
   ninja -C "$build" mpv-packaging
   mv "$build"/mpv*.7z "$release"/
-  rm -f "$release"/mpv-debug-*.7z
   hash=$(git -C src_packages/ffmpeg rev-parse --short HEAD)
   7z a -m0=lzma2 -mx=9 -ms=on "$release/ffmpeg-$bit-git-$hash.7z" "./$build/$bit-w64-mingw32/bin/ffmpeg.exe"
   vidzer/check-lgpl.sh "$build"
